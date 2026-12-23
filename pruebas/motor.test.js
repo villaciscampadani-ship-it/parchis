@@ -1,4 +1,4 @@
-// Pruebas de las reglas. Uso: node --test pruebas/
+// Pruebas de las reglas. Uso: node --test pruebas/motor.test.js
 const test = require("node:test"), assert = require("node:assert");
 const { Juego, elegirRobot, casillaDe, SEGUROS, CASA, META } = require("../motor.js");
 const eq = assert.deepStrictEqual;

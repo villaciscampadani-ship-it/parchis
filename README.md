@@ -44,4 +44,4 @@ El tablero se ve en la computadora y cada jugador tira sus dados y elige qué fi
 | `comun.js`, `comun.css` | Dibujo, animación y estilo |
 | `qrcode.js`, `baloo2.woff2` | Biblioteca del QR y tipografía, de terceros (licencias MIT y OFL) |
 
-`node --test pruebas/` prueba las reglas.
+`node --test pruebas/motor.test.js` prueba las reglas.
