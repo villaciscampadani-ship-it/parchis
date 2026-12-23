@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f5c63"><title>Mis dados</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+body{height:100dvh;overflow:auto;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+section{min-height:100%;max-width:520px;margin:auto;padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+#buscar,#entrar,#espera{justify-content:center;gap:18px}
+#buscar h1,#entrar h1,#espera h1{font-size:40px}
+label{font-weight:700;font-size:19px}
+input{display:block;width:100%;margin-top:4px;padding:10px 16px;font-size:22px;min-height:56px;border:0;border-radius:14px;background:var(--papel);color:var(--tinta);user-select:text;-webkit-user-select:text}
+.colores{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.colores button{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:10px;min-height:92px;text-align:left;font-size:19px;line-height:1.1;color:#fff;padding:8px 12px}
+.colores .pe{height:62px}
+.k0{background:var(--c0)!important;color:var(--tinta)!important}.k1{background:var(--c1)!important}.k2{background:var(--c2)!important}.k3{background:#0f7f42!important}
+.colores [aria-pressed=true]{outline:5px solid #fff}
+.principal{min-height:64px;font-size:24px;font-weight:800;background:#ff5f45;color:#2b0b05;border-radius:18px;width:100%}
+#espera{text-align:center;align-items:center}#espera .pe{height:170px}
+header{border-radius:16px;padding:8px 14px;color:#fff}
+header h1{font-size:28px}header p{font-size:16px;min-height:1.35em;line-height:1.3}
+.mini{aspect-ratio:1;width:min(100%,100dvh - 336px);margin-inline:auto;touch-action:manipulation}
+.pista{animation:late .7s ease-in-out infinite alternate}@keyframes late{to{opacity:.35}}
+#dados{display:flex;justify-content:center;align-items:center;gap:14px;min-height:56px}
+#dados>*{width:56px}#dados button{padding:0;min-height:0;background:none;box-shadow:none;border-radius:20%;position:relative}
+#dados button:disabled{opacity:1}#dados .gastado{opacity:.3}#dados button[aria-pressed=true]{outline:5px solid #fff;outline-offset:3px}
+#dados .premio{width:auto;padding:0 20px;background:var(--papel);color:var(--tinta);font-size:26px;font-weight:800;border-radius:16px;display:grid;place-items:center}
+#fichas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#fichas button{padding:4px 2px 6px;font-size:14px;line-height:1.1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:82px}
+#fichas .pe{height:42px}#fichas [aria-pressed=true]{outline:5px solid #fff;background:#ffe9a8}
+.fondo #tirar{min-height:150px;font-size:32px}
+.fondo{display:grid;gap:10px}.fondo .principal{min-height:56px}
+#corte{position:fixed;inset:0;background:#042226ee;z-index:8;display:grid;place-content:center;text-align:center;padding:24px;gap:8px}
+@media(orientation:landscape) and (max-height:520px){#jugar{max-width:none;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;gap:8px 14px;padding-block:8px;min-height:0}.mini{width:calc(100dvh - 16px);grid-area:1/1/3/2}#jugar header{grid-column:2}.fondo{grid-column:2;align-content:center;gap:8px}.fondo #tirar{min-height:120px}}
+</style></head><body>
+<section id="buscar"><h1>Buscando el tablero…</h1><p id="pista" style="font-size:19px">Tiene que estar abierto en la computadora.</p></section>
+<section id="entrar" hidden><h1>Parchís de sala</h1><label for="nombre">Tu nombre<input id="nombre" maxlength="12" autocomplete="off" enterkeyhint="done"></label><div><p style="font-weight:700;font-size:19px;margin-bottom:6px">Tu color</p><div class="colores" id="colores"></div></div><button id="ok" class="principal">Entrar</button></section>
+<section id="espera" hidden><div class="pe" id="mipe"></div><h1 id="hola"></h1><p style="font-size:19px">Mira la pantalla grande. Ahí se empieza la partida cuando estén todos.</p><button id="salir" class="liso">Cambiar nombre o color</button></section>
+<section id="jugar" hidden>
+  <header id="cab"><h1 id="turno"></h1><p id="que" aria-live="polite"></p></header>
+  <div class="mini"><svg id="tab" class="tab" role="img" aria-label="Mini tablero"></svg></div>
+  <div class="fondo"><div id="dados"></div><div id="fichas"></div><button id="mover" class="principal"></button><button id="tirar" class="principal">Tirar los dados</button><button id="volver" class="principal">Volver a jugar</button></div>
+</section>
+<div id="corte" hidden><h2>Reconectando…</h2><p>Revisa tu internet y que el tablero siga abierto en la computadora.</p></div>
+<div id="aviso" role="status" hidden></div>
+<script src="motor.js"></script>
+<script src="comun.js"></script>
+<script src="red.js"></script>
+<script>
+const guarda = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+let tel = guarda("parchis-tel"); if (!tel) guarda("parchis-tel", tel = nuevoSecreto());
+let est, color = null, sel = { dados: null, ficha: null }, enviando = false, eraMio = false;
+const tab = new Tablero($("#tab"), false);
+$("#nombre").value = guarda("parchis-nombre") || "";
+const ver = id => ["buscar", "entrar", "espera", "jugar"].forEach(s => $("#" + s).hidden = s !== id);
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+const miColor = s => [0, 1, 2, 3].find(c => s.jugadores[c]?.tel === tel) ?? null;
+async function alEvento(e, s) {
+  s.yo = miColor(s);
+  if (s.yo === null) return;
+  ver("jugar"); quitarMandos();
+  const t = relato(e, s.jugadores); if (t) $("#que").textContent = t;
+  if (e.tipo === "turno") { cabecera(e.color, s); $("#dados").innerHTML = ""; await pausa(e.ms); }
+  else if (e.tipo === "dados") { cabecera(e.color, s); await rodar($("#dados"), e.dados, e.ms); }
+  else if (e.tipo === "mover") await tab.mover(e);
+  else if (e.tipo === "comer") { if (e.rival === s.yo) navigator.vibrate?.([80, 60, 80]); await tab.aCasa(e.rival, e.ficha_rival, e.de, e.ms); }
+  else if (e.tipo === "castigo" && e.ficha !== null) await tab.aCasa(e.color, e.ficha, e.de, e.ms);
+  else await pausa(e.ms);
+}
+function cabecera(c, s) {
+  $("#cab").className = "k" + c;
+  $("#turno").textContent = c === s.yo ? "¡Es tu turno!" : "Turno de " + s.jugadores[c].nombre;
+}
+function quitarMandos() { tab.pistas.innerHTML = ""; ["#fichas", "#mover", "#tirar", "#volver"].forEach(i => $(i).hidden = true); document.querySelectorAll("#dados button").forEach(b => b.disabled = true); }
+
+function alEstado(s) {
+  s.yo = miColor(s); est = s; enviando = false; sel = { dados: null, ficha: null };
+  const j = s.juego, yo = s.yo;
+  if (yo === null) { eraMio = false; ver("entrar"); return pintarColores(); }
+  if (!j) { eraMio = false; ver("espera"); $("#mipe").innerHTML = peonSolo(yo); $("#hola").textContent = `Listo, ${s.jugadores[yo].nombre}`; return; }
+  ver("jugar"); quitarMandos(); cabecera(j.turno, s); tab.nombres(s.jugadores);
+  if (j.ganador !== null) { $("#turno").textContent = j.ganador === yo ? "¡Ganaste!" : `Ganó ${s.jugadores[j.ganador].nombre}`; $("#que").textContent = "La revancha se pide en la pantalla grande."; $("#dados").innerHTML = ""; return; }
+  if (s.jugadores[yo].robot) { $("#que").textContent = "Un robot está jugando por ti."; $("#volver").hidden = false; return; }
+  const mio = j.turno === yo;
+  if (mio && !eraMio) navigator.vibrate?.(120);
+  eraMio = mio;
+  if (!mio) { if (j.dados.length) pintarDados(); return; }
+  if (j.etapa === "tirar") { $("#tirar").hidden = false; $("#tirar").disabled = false; $("#dados").innerHTML = ""; return; }
+  // Empieza con el primer dado que sirva; si solo una ficha puede moverse, ya queda elegida.
+  elegirDados(j.movs[0].dados);
+}
+function pintarColores() {
+  const libre = c => { const g = est.jugadores[c]; return est.juego ? g && (g.robot || !g.conectado) : !g || g.robot || !g.conectado; };
+  if (color !== null && !libre(color)) color = null;
+  $("#colores").innerHTML = [0, 1, 2, 3].map(c => { const g = est.jugadores[c];
+    return `<button class="k${c}" data-c="${c}" aria-pressed="${c === color}" ${libre(c) ? "" : "disabled"}><span class="pe">${peonSolo(c)}</span><span>${g ? esc(g.nombre) + (g.robot ? " (robot)" : "") : NOMBRES[c][0].toUpperCase() + NOMBRES[c].slice(1)}</span></button>`; }).join("");
+}
+// ---------- elegir jugada ----------
+const jugadas = () => est.juego.movs.filter(m => igual(m.dados, sel.dados));
+function elegirDados(d) {
+  sel.dados = d; const ms = jugadas();
+  if (!ms.some(m => m.ficha === sel.ficha)) sel.ficha = ms.length === 1 ? ms[0].ficha : null;
+  pintarJugada();
+}
+function pintarDados() {
+  const j = est.juego;
+  if (j.premios.length) { $("#dados").innerHTML = `<div class="premio">Premio: avanza ${j.premios[0]}</div>`; return; }
+  $("#dados").innerHTML = j.dados.map((d, i) => {
+    const m = j.turno === est.yo && j.movs.find(m => m.dados.includes(i) || (m.dados.length === 1 && j.dados[m.dados[0]] === d && !j.usados[i]));
+    return m ? `<button data-d="${i}" aria-pressed="${sel.dados.includes(i)}" aria-label="Usar el ${d}">${dado(d)}</button>` : `<div class="gastado">${dado(d)}</div>`;
+  }).join("");
+}
+function resultado(m) {
+  if (m.come) return "Come a " + est.jugadores[m.come[0]].nombre;
+  if (m.de === CASA) return "Sale";
+  if (m.a === META) return "¡Meta!";
+  if (m.a >= PASILLO) return "Al pasillo";
+  const cas = casillaDe(est.yo, m.a);
+  if (est.juego.fichas[est.yo].includes(m.a)) return "Barrera";
+  return SEGUROS.includes(cas) ? "A seguro" : "Avanza " + m.n;
+}
+function pintarJugada() {
+  const j = est.juego, yo = est.yo, ms = jugadas(), m = ms.find(m => m.ficha === sel.ficha);
+  pintarDados();
+  $("#fichas").hidden = $("#mover").hidden = false;
+  $("#fichas").innerHTML = j.fichas[yo].map((p, i) => { const q = ms.find(m => m.ficha === i);
+    return `<button data-f="${i}" aria-pressed="${i === sel.ficha}" ${q ? "" : "disabled"}><span class="pe">${peonSolo(yo, i + 1)}</span>${q ? esc(resultado(q)) : p === META ? "En la meta" : p === CASA ? "En casa" : "No puede"}</button>`; }).join("");
+  $("#mover").disabled = !m; $("#mover").textContent = m ? (m.de === CASA ? `Sacar la ficha ${m.ficha + 1}` : `Mover la ficha ${m.ficha + 1}`) : "Elige una ficha";
+  const aro = (x, y, r, extra) => `<circle cx="${x}" cy="${y}" r="${r}" ${extra}/>`; let s = "";
+  for (const q of ms) { const f = tab.sitios.find(f => f.c === yo && f.i === q.ficha); s += aro(f.xy[0], f.xy[1], .85, `class="${m ? "" : "pista"}" fill="#fff" stroke="#111" stroke-width=".16"`); }
+  if (m) {
+    const pts = []; for (let k = m.de; k <= m.a; k++) pts.push(lugar(yo, k, m.ficha).p);
+    s += `<polyline points="${pts.join(" ")}" fill="none" stroke="#111" stroke-width=".34" stroke-linejoin="round" stroke-dasharray=".5 .3"/>` + aro(...pts.at(-1), 1, 'class="pista" fill="#ff5f45" stroke="#111" stroke-width=".2"');
+  }
+  tab.pistas.innerHTML = s;
+}
+async function jugar() {
+  if (enviando || sel.ficha === null) return;
+  enviando = true; $("#mover").disabled = true;
+  const r = await enviar({ accion: "mover", ficha: sel.ficha, dados: sel.dados });
+  if (r.error) { enviando = false; $("#mover").disabled = false; }
+}
+function elegirFicha(i) { if (enviando) return; if (i === sel.ficha) return jugar(); sel.ficha = i; pintarJugada(); }
+$("#fichas").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) elegirFicha(+b.dataset.f); };
+$("#dados").onclick = e => { const b = e.target.closest("button"); if (!b || enviando) return; const i = +b.dataset.d, j = est.juego;
+  elegirDados((j.movs.find(m => m.dados.includes(i)) || j.movs.find(m => j.dados[m.dados[0]] === j.dados[i])).dados); };
+// Tocar el mini tablero elige la ficha más cercana; tocar el destino confirma.
+$("#tab").onclick = e => {
+  if ($("#mover").hidden || enviando) return;
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($("#tab").getScreenCTM().inverse()), lejos = q => Math.hypot(q[0] - p.x, q[1] - p.y);
+  const ms = jugadas(), m = ms.find(m => m.ficha === sel.ficha), ops = ms.map(q => ({ i: q.ficha, d: lejos(tab.sitios.find(f => f.c === est.yo && f.i === q.ficha).xy) }));
+  if (m) ops.push({ i: m.ficha, d: lejos(lugar(est.yo, m.a, m.ficha).p), fin: true });
+  const o = ops.sort((a, b) => a.d - b.d)[0];
+  if (o && o.d < 2) { if (o.fin) jugar(); else if (o.i !== sel.ficha) elegirFicha(o.i); }
+};
+$("#mover").onclick = jugar;
+$("#tirar").onclick = async () => { $("#tirar").disabled = true; if ((await enviar({ accion: "tirar" })).error) $("#tirar").disabled = false; };
+$("#volver").onclick = () => enviar({ accion: "volver" });
+$("#salir").onclick = () => enviar({ accion: "salir" });
+$("#colores").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) { color = +b.dataset.c; pintarColores(); } };
+$("#ok").onclick = async () => {
+  const nombre = $("#nombre").value.trim();
+  if (!nombre) { $("#nombre").focus(); return avisar("Escribe tu nombre."); }
+  if (color === null) return avisar("Elige un color.");
+  guarda("parchis-nombre", nombre);
+  $("#ok").disabled = true; await enviar({ accion: "unirse", color, nombre }); $("#ok").disabled = false;
+};
+// ---------- conexión ----------
+const rep = new Reproductor({ tablero: tab, alEvento, alEstado }), esperas = {};
+let red, oido = Date.now();
+const vivo = pide => red.enviar({ t: "vivo", tel, pide });
+function alMensaje(m) {
+  oido = Date.now(); $("#corte").hidden = true;
+  if (m.t === "estado") rep.recibir(m.v);
+  else if (m.t === "latido") { if (m.n > rep.n) vivo(true); } // se perdió un mensaje: pide el estado
+  else if (m.t === "respuesta" && esperas[m.id]) { esperas[m.id](m); delete esperas[m.id]; }
+}
+// Manda una acción y espera respuesta; si tarda, la repite con el mismo número para que no cuente doble.
+async function enviar(d) {
+  const id = nuevoSecreto(), llega = new Promise(r => esperas[id] = r); let r;
+  for (let k = 0; k < 3 && !r; k++) { red.enviar({ t: "accion", tel, id, d, otra: k > 0 }); r = await Promise.race([llega, new Promise(f => setTimeout(f, 2500))]); }
+  delete esperas[id]; r ||= { error: "El tablero no responde. Intenta otra vez." };
+  if (r.error) { avisar(r.error); vivo(true); }
+  return r;
+}
+const secreto = location.hash.slice(1);
+if (/^[\w-]{22}$/.test(secreto)) {
+  red = new Red(secreto, "celular", { alMensaje, alConectar: () => vivo(true) });
+  setInterval(() => { if (!document.hidden) vivo(false); }, 4000);
+  setInterval(() => { if (document.hidden || Date.now() - oido < 11000) return; if (rep.n) $("#corte").hidden = false; vivo(true); }, 2000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { oido = Date.now(); vivo(true); } });
+} else { $("#buscar h1").textContent = "Escanea el código"; $("#pista").textContent = "Abre el juego en la computadora y escanea el código QR que aparece ahí."; }
+addEventListener("hashchange", () => location.reload());
+</script></body></html>
